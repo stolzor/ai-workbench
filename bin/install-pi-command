@@ -1,0 +1,65 @@
+#!/bin/sh
+# Install a user-local launcher without evaluating user shell configuration.
+set -eu
+: "${HOME:?HOME must be nonempty}"
+root=$(CDPATH= cd -P -- "$(dirname "$0")/.." && pwd)
+bindir=$HOME/.local/bin
+target=$bindir/pi
+quote() {
+    printf "'"
+    printf '%s' "$1" | sed "s/'/'\\\\''/g"
+    printf "'"
+}
+mkdir -p "$bindir"
+temporary=$(mktemp "$bindir/.pi-install.XXXXXX")
+trap 'rm -f -- "$temporary"' EXIT HUP INT TERM
+printf '#!/bin/sh\n# Managed by ai-workbench/bin/install-pi-command.\nexec %s "$@"\n' "$(quote "$root/bin/pi")" > "$temporary"
+chmod 755 "$temporary"
+if [ ! -L "$target" ] && [ -f "$target" ] && cmp -s "$temporary" "$target"; then
+    chmod 755 "$target"
+else
+    if [ -e "$target" ] || [ -L "$target" ]; then
+        destination=$target.bak.$(date +%Y%m%d%H%M%S)
+        base=$destination
+        suffix=0
+        while [ -e "$destination" ] || [ -L "$destination" ]; do
+            suffix=$((suffix + 1))
+            destination=$base.$suffix
+        done
+        mv -- "$target" "$destination"
+        printf 'Preserved %s as %s\n' "$target" "$destination"
+    fi
+    mv -- "$temporary" "$target"
+fi
+shell_name=${SHELL:-}
+shell_name=${shell_name##*/}
+rc=
+case "$shell_name" in
+    zsh) rc=${ZDOTDIR:-$HOME}/.zshrc ;;
+    bash)
+        if [ "$(uname -s)" = Darwin ]; then
+            for profile in .bash_profile .bash_login .profile; do
+                if [ -f "$HOME/$profile" ]; then
+                    rc=$HOME/$profile
+                    break
+                fi
+            done
+            rc=${rc:-$HOME/.bash_profile}
+        else
+            rc=$HOME/.bashrc
+        fi
+        ;;
+esac
+activation="export PATH=$(quote "$bindir"):\"\$PATH\""
+marker='# >>> ai-workbench pi command PATH >>>'
+if [ -n "$rc" ]; then
+    mkdir -p "$(dirname -- "$rc")"
+    if ! { [ -f "$rc" ] && grep -Fxq -- "$marker" "$rc"; }; then
+        printf '\n%s\n%s\n# <<< ai-workbench pi command PATH <<<\n' "$marker" "$activation" >> "$rc"
+    fi
+    printf 'Configured pi PATH in %s.\n' "$rc"
+else
+    printf 'Shell %s is not configured automatically. Add this PATH command to your shell startup file (POSIX syntax; adapt for your shell):\n%s\n' "${SHELL:-unknown}" "$activation"
+fi
+printf 'Installed %s. For this shell now, run (sh/bash/zsh):\n%s\n' "$target" "$activation"
+printf 'Then run hash -r (bash/sh) or rehash (zsh) if needed. Existing pi aliases/functions still take precedence; inspect them yourself.\n'

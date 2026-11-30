@@ -1,6 +1,7 @@
 #!/bin/sh
-# Install only checkout-local dependencies; no home configuration or credentials.
+# Install checkout-local dependencies and a user-local command; no credentials.
 set -eu
+: "${HOME:?HOME must be nonempty}"
 root=$(CDPATH= cd -P -- "$(dirname "$0")/.." && pwd)
 cd "$root/pi"
 if command -v mise >/dev/null 2>&1; then
@@ -9,5 +10,6 @@ if command -v mise >/dev/null 2>&1; then
 else
     npm ci --ignore-scripts
 fi
-printf 'Pi dependencies installed locally. Run %s/bin/pi --help (Node >=22.19.0).\n' "$root"
+"$root/bin/install-pi-command"
+printf 'Pi dependencies installed locally. Run pi --help after PATH activation (Node >=22.19.0).\n'
 printf 'No credentials or model calls configured. Launch only from a trusted workspace: Pi may discover project resources.\n'
