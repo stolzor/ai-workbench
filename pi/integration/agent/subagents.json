@@ -1,0 +1,6 @@
+{
+  "maxConcurrent": 2,
+  "defaultMaxTurns": 12,
+  "wrapUpTurns": 2,
+  "abortAllOnInterrupt": true
+}

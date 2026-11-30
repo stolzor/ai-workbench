@@ -1,0 +1,9 @@
+#!/bin/sh
+# Keep the caller's workspace cwd; only resources live in this checkout.
+set -eu
+root=$(CDPATH= cd -P -- "$(dirname "$0")/.." && pwd)
+if command -v mise >/dev/null 2>&1; then
+    node_version=$(mise config get --file "$root/mise.toml" tools.node)
+    exec mise exec "node@$node_version" -- node "$root/pi/integration/launch.mjs" "$@"
+fi
+exec node "$root/pi/integration/launch.mjs" "$@"

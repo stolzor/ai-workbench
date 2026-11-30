@@ -1,0 +1,17 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {cp,rm} from 'node:fs/promises';
+import {resolve,dirname} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {fixture,verify,evidence} from './driver.mjs';
+const here=dirname(fileURLToPath(import.meta.url));
+test('pristine unimplemented starter fails actual verifier',async()=>{const d=await fixture();try{const r=await verify(d);assert.notEqual(r.exit,0);assert.match(r.output,/not implemented/);}finally{await rm(d,{recursive:true,force:true});}});
+test('reference solution passes all external acceptance tests, outside fixture',async()=>{const d=await fixture();try{for(const name of ['queue.mjs','store.mjs','cli.mjs'])await cp(resolve(here,'reference',name),resolve(d,name));const r=await verify(d);assert.equal(r.exit,0,r.output);assert.match(r.output,/# tests 20/);}finally{await rm(d,{recursive:true,force:true});}});
+const call=(name,args={})=>({message:{role:'assistant',content:[{type:'toolCall',id:'call',name,arguments:args}]}});
+const parent=()=>[call('subagent',{task:'queue'}),call('subagent',{task:'store and CLI'}),...['a','b'].map(id=>({customType:'subagents:record',data:{id,status:'completed'}})),call('bash',{command:'node --test acceptance.test.mjs'})];
+const opts={verifierExit:0,integrity:true,exit:{code:0}};
+test('summary accepts clean delegated first pass without mandatory repairs',()=>{const s=evidence(parent(),opts);assert.equal(s.status,'pass');assert.equal(s.resumeIds.length,0);});
+test('summary rejects missing delegation even with green verifier',()=>assert.equal(evidence([],opts).status,'inconclusive'));
+test('summary rejects parent writes to owned modules',()=>{const s=evidence([...parent(),call('write',{path:'queue.mjs',content:'x'})],opts);assert.equal(s.status,'inconclusive');assert.equal(s.parentEdits.length,1);});
+test('summary rejects unknown shell, broken integrity, verifier and lifecycle',()=>{assert.equal(evidence([...parent(),call('bash',{command:'python implement.py'})],opts).status,'inconclusive');for(const patch of [{integrity:false},{verifierExit:1},{exit:undefined},{traceComplete:false},{aborted:true}])assert.equal(evidence(parent(),{...opts,...patch}).status,'inconclusive');});
+test('summary records resumes and enforces three repair upper bound',()=>{const p=parent();p.push(call('subagent',{resume:'a'}));assert.equal(evidence(p,opts).repairCounts.a,1);p.push(...Array.from({length:3},()=>call('subagent',{resume:'b'})));assert.equal(evidence(p,opts).status,'inconclusive');});

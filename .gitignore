@@ -23,3 +23,11 @@ __pycache__/
 *.bak.*
 *~
 .DS_Store
+
+# Pi runtime data (never sync)
+models-store.json
+transcripts/
+artifacts/
+pi/**/reports/
+pi/**/offline-evidence.json
+pi/**/*.tsbuildinfo

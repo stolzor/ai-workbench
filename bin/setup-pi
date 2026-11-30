@@ -1,0 +1,13 @@
+#!/bin/sh
+# Install only checkout-local dependencies; no home configuration or credentials.
+set -eu
+root=$(CDPATH= cd -P -- "$(dirname "$0")/.." && pwd)
+cd "$root/pi"
+if command -v mise >/dev/null 2>&1; then
+    node_version=$(mise config get --file "$root/mise.toml" tools.node)
+    mise exec "node@$node_version" -- npm ci --ignore-scripts
+else
+    npm ci --ignore-scripts
+fi
+printf 'Pi dependencies installed locally. Run %s/bin/pi --help (Node >=22.19.0).\n' "$root"
+printf 'No credentials or model calls configured. Launch only from a trusted workspace: Pi may discover project resources.\n'
