@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { isAbsolute } from 'node:path';
 import { DefaultResourceLoader, SettingsManager, ModelRuntime, SessionManager, createAgentSession } from '@earendil-works/pi-coding-agent';
-import { extensionPath, launchArgs } from './launch.mjs';
+import { extensionPath, launchArgs, root } from './launch.mjs';
 
 test('launcher selects local Pi and exactly one explicit extension', () => {
   const args = launchArgs(['--help']);
@@ -23,6 +23,17 @@ test('launcher forwards RPC/provider/model flags unchanged without running a mod
   assert.ok(args.includes('--no-extensions'));
   for (const override of [['-e', '/other.ts'], ['--extension=/other.ts'], ['--agent-dir', '/other']]) {
     assert.throws(() => launchArgs(override));
+  }
+});
+
+test('launcher accepts generated resume commands with its own agent directory', () => {
+  const agentDir = join(root, 'integration', 'agent');
+  const session = ['--session', '01a23fab-c6b4-764c-8f71-79a1620149b3'];
+  for (const option of [['--agent-dir', agentDir], [`--agent-dir=${agentDir}`]]) {
+    assert.deepEqual(launchArgs([...option, ...session]), launchArgs(session));
+  }
+  for (const option of [['--agent-dir'], ['--agent-dir='], ['--agent-dir=/other'], ['--agent-dir', agentDir, '--agent-dir', '/other']]) {
+    assert.throws(() => launchArgs(option), /Unsupported resource override/);
   }
 });
 

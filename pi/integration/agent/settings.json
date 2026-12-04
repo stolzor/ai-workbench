@@ -3,5 +3,9 @@
   "extensions": [],
   "skills": [],
   "prompts": [],
-  "themes": []
+  "themes": [],
+  "lastChangelogVersion": "1.8.0",
+  "deviceId": "77592467-0f28-4b87-8ccb-19959a8d996c",
+  "defaultProvider": "openai",
+  "defaultModel": "gpt-6.2-sol"
 }

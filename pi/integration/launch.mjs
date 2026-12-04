@@ -8,15 +8,27 @@ export const extensionPath = resolve(root, 'node_modules/@gotgenes/pi-subagents/
 export const cliPath = resolve(root, 'node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js');
 
 export function launchArgs(args = []) {
-  for (const arg of args) {
-    if (/^(?:-e|--extension|--agent-dir)(?:=|$)/.test(arg) || arg.startsWith('-e')) {
+  const agentDir = resolve(root, 'integration/agent');
+  const forwarded = [];
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    if (arg === '--agent-dir' || arg.startsWith('--agent-dir=')) {
+      const value = arg === '--agent-dir' ? args[++i] : arg.slice('--agent-dir='.length);
+      if (!value || resolve(value) !== agentDir) {
+        throw new Error(`Unsupported resource override: ${arg}`);
+      }
+      // Pi includes its active agent directory in generated resume commands.
+      continue;
+    }
+    if (/^(?:-e|--extension)(?:=|$)/.test(arg) || arg.startsWith('-e')) {
       throw new Error(`Unsupported resource override: ${arg}`);
     }
+    forwarded.push(arg);
   }
   const prompt = resolve(root, 'integration/harness-system.md');
-  return [cliPath, '--offline', '--agent-dir', resolve(root, 'integration/agent'), '--no-extensions', '--no-skills', '--no-prompt-templates',
+  return [cliPath, '--offline', '--agent-dir', agentDir, '--no-extensions', '--no-skills', '--no-prompt-templates',
     '--no-themes', '--no-context-files', '--extension', extensionPath,
-    ...(existsSync(prompt) ? ['--append-system-prompt', prompt] : []), ...args];
+    ...(existsSync(prompt) ? ['--append-system-prompt', prompt] : []), ...forwarded];
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
